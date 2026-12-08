@@ -1,3 +1,4 @@
+\PassOptionsToPackage{nohyperref}{doc}
 \documentclass[a4paper,fleqn]{ltxdoc}
 \usepackage[margin=1in]{geometry}
 %\input{pgfmanual-dvipdfm.cfg}
@@ -35,8 +36,8 @@
 	This library provides additional tools to create 3d-like pictures. It is a
 	collection of reasonably working tools, which however is not streamlined,
 	and may be subject to substantial changes if the library ever happens to get
-	further developed or published. This library loads the |3d|, |decorations|
-	and |fpu| libraries.
+	further developed or published. This library loads the |3d|, |calc|,
+	|decorations| and |fpu| libraries.
 \end{tikzlibrary}
 
 \tikzname\ has the |3d| and |perspective| libraries which deal with the
@@ -144,9 +145,8 @@ Both keys support both symbolic and explicit coordinates.
 \end{tikzpicture}
 \end{codeexample}
 
-Notice that, as of now, only the syntax |\path (1,2,3) coordinate (A);| works,
-yet the syntax |\coordinate (A) at (1,2,3);| does \emph{not} work, but leads to
-error messages.
+Both |\path (1,2,3) coordinate (A);| and |\coordinate (A) at (1,2,3);| work
+(see section~\ref{sec:NamedCoordinates}).
 
 \begin{codeexample}[width=6cm,preamble={\usetikzlibrary{3dtools}}]
 \begin{tikzpicture}
@@ -205,9 +205,10 @@ this is ever to become a CTAN library/package.
 \end{math-function}
 
 
-\begin{math-function}{screendepth("\mvar{vector}")}
-   Yields distance a coordinate is above (positive) or below (negative) the
-   screen. The values are only really meaningful if the user has installed some
+\begin{math-function}{screendepth(\mvar{x},\mvar{y},\mvar{z})}
+   Yields the distance a coordinate $(x,y,z)$ is above (positive) or below (negative) the
+   screen (a macro expanding to three comma-separated components, such as |\nA|,
+   can also be passed directly). The values are only really meaningful if the user has installed some
    reasonable view. The larger the screen depth of a point is, the closer is the
    point to the observer. The function reconstructs the 3-bein\footnote{A 3-bein
    or dreibein is a German word that stands for a local frame, its literal
@@ -238,12 +239,12 @@ this is ever to become a CTAN library/package.
    Yields the $z$-component of the normal on the screen. 
 \end{math-function}
 
-\begin{math-function}{x2d}
-   Yields the $x$-component of a symbolic coordinate on the screen. 
+\begin{math-function}{x2d("\mvar{name}")}
+   Yields the $x$-component (in |pt|) of a symbolic coordinate on the screen. 
 \end{math-function}
 
-\begin{math-function}{y2d}
-   Yields the $y$-component of a symbolic coordinate on the screen. 
+\begin{math-function}{y2d("\mvar{name}")}
+   Yields the $y$-component (in |pt|) of a symbolic coordinate on the screen. 
 \end{math-function}
 
 
@@ -328,8 +329,9 @@ time.
 \end{tikzpicture}
 \end{codeexample}
 
-The main usage of |\pgfmathprintvector| is to strip off unnecessary zeros, which
-emerge since the internal computations are largely done with the |fpu| library.
+The main usage of |\pgfmathprintvector| is to format and strip unnecessary
+decimals from computed vectors (internal computations are done in \LaTeX3
+floating-point arithmetic, |l3fp|).
 
 \begin{codeexample}[width=5.2cm,preamble={\usetikzlibrary{3dtools}}]
 \pgfmathparse{TD("(1,0,0)x(0,1,0)")}%
@@ -376,7 +378,9 @@ Moreover, any expression can only have either one |o| or one |x|, or none of
 these. Expressions with more of these can be accidentally right.
 
 \begin{math-function}{axisangles("\mvar{vector}")}
-   Yields the the rotation angles that transforms the vector in the $z$-axis.
+   Yields the rotation angles that transform the vector into the $z$-axis.
+   Both named coordinates (e.g.\ |"(A)"|) and explicit coordinates or
+   3d expressions (e.g.\ |"(1,2,3)"|) are accepted.
    Since an axis has a residual rotation symmetry, namely the rotation around
    this axis, only two angles are required, and thus returned. In the
    conventions of section~\ref{sec:3DOrthonormalProjections}, these are the
@@ -429,7 +433,7 @@ named \mvar{name}}
 
 \begin{key}{/tikz/3d/line through=\mvar{point 1} and \mvar{point 2} named \mvar{name}}
 	Defines a line of name \mvar{name} by the requirement that it goes through
-	\mvar{point 1} and \mvar{point 1}.   
+	\mvar{point 1} and \mvar{point 2}.   
 \end{key}
 
 \begin{key}{/tikz/3d/line with direction=\mvar{vector} through \mvar{point 1} named \mvar{name}}
@@ -444,12 +448,14 @@ named \mvar{name}}
 
 \begin{key}{/tikz/3d/intersection of=\mvar{object 1} with \mvar{object 2}}
     Computes the intersection of a named object \mvar{object 1} with another
-	object \mvar{object 2}. Currently only intersections of lines with lines and
-	planes with lines are supported. There is also some support for
-	intersections of lines with spheres. The intersections get also named by
-	some predefined names. Note that if intersections cannot be found, warnings
-	will be issued. Due to the limited precision of \TeX\ the decision whether
-	or not an intersection actually exists may be wrong in close cases.
+	object \mvar{object 2}. Supported pairs are line with line, plane with line,
+	and line with sphere. For line--line and line--sphere intersections, the
+	resulting coordinates are also named using |intersection 1| (and
+	|intersection 2| for spheres). If a plane and line are parallel, a warning
+	is issued and |(0,0,0)| is inserted; if a line misses a sphere, a warning
+	is issued and both |intersection 1| and |intersection 2| are placed at
+	|(0,0,0)|; skew lines warn and insert the point on \mvar{object 1} closest
+	to \mvar{object 2}, while parallel lines warn and insert nothing.
 \end{key}
 
 \begin{key}{/tikz/3d/aux keys/intersection 1  (initially I-1)}
@@ -913,7 +919,7 @@ on the screen $n_\mathrm{screen}$.
 
 \paragraph{\boldmath Case $n\parallel n_\mathrm{screen}$.}  If $n$ and
 $n_\mathrm{screen}$ are linearly dependent, the circle is completely hidden if
-the screen depth of $P$ is smaller than the screen depth of $C$, $\sd P <\sd$,
+the screen depth of $P$ is smaller than the screen depth of $C$, $\sd P <\sd C$,
 and visible otherwise. We can choose a coordinate system in which  
 \[
 e_z=\frac{n}{|n|}\;,\quad e_x\text{ arbitrary but }\perp e_z \quad\text{and}\quad
@@ -953,7 +959,7 @@ figure~\ref{fig:not_parallel}).
 The normal can be decomposed in a part parallel to $n_\mathrm{screen}$,
 $n_\parallel$, and a perpendicular part, $n_\perp$. The projection of the circle
 on this plane is a line, and has slope $\alpha=\arctan(-n_\parallel/n_\perp)$.
-If $r\cos\alpha>\lvert\sd P-\sd C\lvert$, the circle has both hidden and visible
+If $r\cos\alpha>\lvert\sd P-\sd C\rvert$, the circle has both hidden and visible
 stretches, from between $-r\cos\alpha$ and $\sd P-\sd C$ it is hidden and between $\sd
 P-\sd C$ and $r\cos\alpha$ it is solid. 
 
@@ -1091,15 +1097,19 @@ cylinder and $R'(u)=-r/h$ for a cone of height $h$ and base radius $r$.
 \label{sec:Scenes}
 
 TikZ paints in the order in which paths are given. Inside a scene, the
-library reorders them instead: every path becomes a \emph{piece}, its output is
-put aside while TikZ builds it, and at the end of the scene the pieces are
-painted from back to front (painter's algorithm). The depth of a piece is the
-mean depth of the points the path visits (section~\ref{sec:NamedCoordinates}).
-The pics |cylinder|, |3d/frustum|, |3d/cone|, |3d/shaded cone|, |3d/circle|
-and |3d/circle on sphere| split themselves into pieces (the rim behind, the
-front half of the mantle, the cap, the arcs in front and behind), each with the
-depth of its centroid, so that, e.g., a ring around a cylinder passes behind
-it and in front of it. Faces of polyhedra are paths, so they are pieces, too.
+library reorders them instead: every drawn, filled, or shaded path and every
+visible node becomes a \emph{piece} (purely structural paths such as
+|\path (1,2,3) coordinate (A);| and empty |\pic| wrappers are skipped), its
+output is put aside while TikZ builds it, and at the end of the scene the
+pieces are painted from back to front (painter's algorithm). The depth of a
+piece is the mean depth of the points the path visits
+(section~\ref{sec:NamedCoordinates}). The pics |cylinder|, |3d/frustum|,
+|3d/cone|, |3d/shaded cone|, |3d/circle| and |3d/circle on sphere| split
+themselves into pieces (the rim behind, the front half of the mantle, the cap,
+the arcs in front and behind), each with the depth of its centroid (or its
+sphere shell, for |3d/circle on sphere|), so that, e.g., a ring around a
+cylinder passes behind it and in front of it. Faces of polyhedra are paths, so
+they are pieces, too.
 
 A straight path whose depth varies (an axis, a beam) is cut where it passes
 other pieces (at their depths), and each run is painted at its own depth, so it
@@ -1354,7 +1364,7 @@ instead).
 \end{codeexample}
 
 \begin{key}{/tikz/3d/intersection of three spheres=\meta{options} (initially empty)}
-		Computes the intersection intersections of three spheres around
+		Computes the intersections of three spheres around
 		|A=(A)|, |B=(B)|, and |C=(C)|. The radii are stored in |rA|, |rB| and
 		|rC|, respectively. The names of the intersection solutions are stored
 		in the keys |i1| and |i2|, the initial values of which are |i1| and
@@ -1384,7 +1394,7 @@ instead).
 \end{codeexample}
 
 \begin{key}{/tikz/3d/insphere center=\meta{options} (initially empty)}
-		Computes the center of an insphere center of a tetrahedron defined by
+		Computes the center of the insphere of a tetrahedron defined by
 		four corners, |A|, |B|, |C|, and |D|. The initial values are
 		|A=(A)|, |B=(B)|, |C=(C)|, and |D=(D)|. 
 \end{key}
@@ -1414,21 +1424,19 @@ instead).
 		drawn. \emph{This pic will most likely be removed from the documentation
 		and no longer be supported/developed.}
 \end{key}
-\begin{key}{/tikz/3d circle through 3 points/A (initially {(1,0,0)})}
-        First coordinate. Can be either symbolic or explicit. Symbolic
-		coordinates need to be defined via 
-		|\path (x,y,z) coordinate (name);|.
+\begin{key}{/tikz/3d/circle through 3 points/A (initially {(1,0,0)})}
+        First coordinate. Can be either symbolic or explicit.
 \end{key}
-\begin{key}{/tikz/3d circle through 3 points/B (initially {(0,1,0)})}
+\begin{key}{/tikz/3d/circle through 3 points/B (initially {(0,1,0)})}
         Second coordinate, like above.
 \end{key}
-\begin{key}{/tikz/3d circle through 3 points/C (initially {(0,0,1)})}
+\begin{key}{/tikz/3d/circle through 3 points/C (initially {(0,0,1)})}
         Third coordinate, like above.
 \end{key}
-\begin{key}{/tikz/3d circle through 3 points/center name (initially {M})}
+\begin{key}{/tikz/3d/circle through 3 points/center name (initially {M})}
         Name of the center coordinate that will be derived.
 \end{key}
-\begin{key}{/tikz/3d circle through 3 points/auxiliary coordinate prefix (initially {tmp})}
+\begin{key}{/tikz/3d/circle through 3 points/auxiliary coordinate prefix (initially {tmp})}
 		In \tikzname\ the coordinates are global. The code for the circle is
 		more comprehensible if named coordinates are introduced. Their names
 		will begin with this prefix. Changing the prefix will allow users to
@@ -1464,6 +1472,9 @@ instead).
 		\texttt{tikz-3dplot-circleofsphere}} package are available through the
 		library |3dtools.circleofsphere| (section~\ref{sec:CircleOfSphere}).
 \end{key}
+\begin{key}{/tikz/3d/circle on sphere/R (initially 1)}
+        Radius of the sphere.
+\end{key}
 \begin{key}{/tikz/3d/circle on sphere/C (initially {(0,0,0)})}
         Coordinate of the center of the sphere.
 \end{key}
@@ -1481,11 +1492,11 @@ instead).
 		with name |(tmpP)|.
 \end{key}
 \begin{key}{/tikz/3d/circle on sphere/fore layer=\meta{layer} (initially main)}
- 		Layer of the visible faces.
+ 		Layer of the visible arcs.
 \end{key}
 
 \begin{key}{/tikz/3d/circle on sphere/back layer=\meta{layer} (initially main)}
- 		Layer of the hidden faces.
+ 		Layer of the hidden arcs.
 \end{key}
 \begin{key}{/tikz/3d/circle on sphere/latitude=\meta{angle} (initially empty)}
 		The latitude circle at \meta{angle}: sets |n| to $(0,0,1)$ and |P| to
@@ -1513,18 +1524,24 @@ instead).
 \begin{key}{/tikz/3d/circle on sphere/start color=\meta{color} (initially empty)}
 		If set, the arc gets a color gradient from \meta{color} at its start to
 		|end color| at its end. It is drawn as sub-arcs of at most
-		|segment angle| degrees, each with its own color and, in a scene, its own
-		depth. Only the last sub-arc keeps the arrow tips, so put an end tip
-		(e.g.\ |->|) in the styles of the parts.
+		|gradient angle| degrees, each with its own color; in a scene, sub-arcs
+		are grouped into one piece per visible/hidden segment (or per
+		|segment angle| depth cell for |3d/circle|). Standard stroked gradients
+		in RGB, CMYK, or gray use a fast native B\'ezier stepper, while dashes,
+		|double|, decorations, fills/shadings, transforms, or
+		|gradient angle|${}>90$ fall back to ordinary \tikzname\ paths. Only
+		the last sub-arc keeps the arrow tips, so put an end tip (e.g.\ |->|)
+		in the styles of the parts.
 \end{key}
 \begin{key}{/tikz/3d/circle on sphere/end color=\meta{color} (initially empty)}
 		Color at the end of the arc (initially the start color).
 \end{key}
 \begin{key}{/tikz/3d/circle on sphere/segment angle=\meta{angle} (initially 360)}
-		In a scene, the arc is painted as cells of at most this angle (on a
-		grid that starts at the point closest to the viewer), each with the
-		depth of its centroid. Sub-arcs of 1pt or more get round caps, which
-		close their joints.
+		For |3d/circle| in a scene, the arc is split into depth cells of at
+		most this angle (on a grid that starts at the point closest to the
+		viewer), each with the depth of its centroid; for |3d/circle on sphere|
+		each visible/hidden arc sits on the sphere shell as a single piece.
+		Sub-arcs of 1pt or more get round caps, which close their joints.
 \end{key}
 \begin{key}{/tikz/3d/circle on sphere/gradient angle=\meta{angle} (initially 2)}
 		Largest angle of a sub-arc of a color gradient.
@@ -1581,6 +1598,12 @@ instead).
 \begin{key}{/tikz/3d/point on sphere/P (initially {(0,0,1)})}
 		The point.
 \end{key}
+\begin{key}{/tikz/3d/point on sphere/front (initially empty)}
+		Style of the node on the front.
+\end{key}
+\begin{key}{/tikz/3d/point on sphere/back (initially empty)}
+		Style of the node on the back.
+\end{key}
 \begin{key}{/tikz/3d/point on sphere/front text (initially \textbackslash textbullet)}
 		Text of the node on the front.
 \end{key}
@@ -1610,19 +1633,19 @@ instead).
 \begin{key}{/tikz/pics/3d incircle=\meta{options} (initially empty)}
         Inscribes a circle in a triangle in 3 dimensions.
 \end{key}
-\begin{key}{/tikz/3d incircle/A (initially {(1,0,0)})}
+\begin{key}{/tikz/3d/incircle/A (initially {(1,0,0)})}
         First coordinate. Can be either symbolic or explicit. 
 \end{key}
-\begin{key}{/tikz/3d incircle/B (initially {(0,1,0)})}
+\begin{key}{/tikz/3d/incircle/B (initially {(0,1,0)})}
         Second coordinate, like above.
 \end{key}
-\begin{key}{/tikz/3d incircle/C (initially {(0,0,1)})}
+\begin{key}{/tikz/3d/incircle/C (initially {(0,0,1)})}
         Third coordinate, like above.
 \end{key}
-\begin{key}{/tikz/3d incircle/center name (initially {I})}
+\begin{key}{/tikz/3d/incircle/center name (initially {I})}
         Name of the center coordinate that will be derived.
 \end{key}
-\begin{key}{/tikz/3d incircle/projection prefix (initially {tmpp})}
+\begin{key}{/tikz/3d/incircle/projection prefix (initially {tmpp})}
 		In \tikzname\ the coordinates are global. The code for the circle is
 		more comprehensible if named coordinates are introduced. Their names
 		will begin with this prefix. Changing the prefix allows users to
@@ -1667,10 +1690,14 @@ instead).
 \begin{key}{/tikz/3d/polyhedron/shading function=\meta{name} (initially tikztdpolyhedronshade)}
  		Function of the cosine between the outward normal of the face and
 		the light direction. It returns the percentage of the face color
-		that is mixed with black. The default,
-		|tikztdpolyhedronshade(\x)=100*tikztdlight(\x)|, uses the lighting
-		model below. The look of earlier versions is obtained with
-		|declare function={tikztdpolyhedronshade(\x)=70+30*\x;}|.
+		that is mixed with black. The default,\\
+		|tikztdpolyhedronshade(\x)=100*tikztdlight(\x)|,\\
+		uses the lighting model below. The look of earlier versions is obtained
+		by defining a new function and selecting it:\\
+		|declare function={oldshade(\x)=70+30*\x;}|,
+		|3d/polyhedron/shading function=oldshade|\\
+		(or by redeclaring |tikztdpolyhedronshade| with
+		|\pgfmathredeclarefunction|).
 \end{key}
 
 \begin{key}{/tikz/3d/light=\meta{vector} (initially {(1,1,1)})}
@@ -1706,12 +1733,12 @@ instead).
 \end{key}
 
 \begin{key}{/tikz/3d/polyhedron/fore=\meta{style} (initially {draw,solid})}
- 		Style for visible faces. One can turn of the fill by adding |fill=none|.
+ 		Style for visible faces. One can turn off the fill by adding |fill=none|.
 \end{key}
 
 
 \begin{key}{/tikz/3d/polyhedron/back=\meta{style} (initially {draw,dashed,fill opacity=0})}
- 		Style for visible faces.
+ 		Style for hidden faces.
 \end{key}
 
 \begin{key}{/tikz/3d/polyhedron/complete dashes=\meta{style} (initially {on 2pt off 2pt})}
@@ -1760,7 +1787,7 @@ instead).
 
 
 \begin{key}{/tikz/3d/polyhedron/create faces from vertex list=\meta{list} (initially empty)}
-   Draws a face from a list of vertices. Such lists can be generated with  with
+   Draws a face from a list of vertices. Such lists can be generated with
    \texttt{Mathematica}, e.g.\ with \texttt{PolyhedronData["Dodecahedron",
    "FaceIndices"]}. This key is very similar to  |draw face with corners| except
    that it also adds the |name prefix|, and that it loops over the list.
@@ -1818,10 +1845,10 @@ cylinders. They share a couple of common keys.
 \begin{key}{/tikz/3d/R (initially 2)}
  Key for larger radii, e.g.\ of a frustum.
 \end{key}
-\begin{key}{/tikz/pics/3d/visible (initially {draw,solid})}
+\begin{key}{/tikz/3d/visible (initially {draw,solid})}
  Style for visible lines.
 \end{key}
-\begin{key}{/tikz/pics/3d/hidden (initially {draw,very thin,cheating dash})}
+\begin{key}{/tikz/3d/hidden (initially {draw,very thin,cheating dash})}
  Style for hidden lines.
 \end{key}
 
@@ -1885,7 +1912,7 @@ cylinders. They share a couple of common keys.
 \end{key}
 
 
-\begin{codeexample}[width=4.8cm,preamble={\usetikzlibrary{calc,3dtools}}]
+\begin{codeexample}[width=4.8cm,preamble={\usetikzlibrary{3dtools}}]
 \begin{tikzpicture}[3d/install view=%
 	{phi=110,psi=0,theta=60}]
  \pic{3d/shaded cone={r=2,h=3}};
@@ -1911,7 +1938,7 @@ cylinders. They share a couple of common keys.
 \end{key}
 
 
-\begin{codeexample}[width=4.8cm,preamble={\usetikzlibrary{calc,3dtools}}]
+\begin{codeexample}[width=4.8cm,preamble={\usetikzlibrary{3dtools}}]
 \begin{tikzpicture}[3d/install view=%
 	{phi=110,psi=0,theta=60}]
  \pic{3d/frustum};
@@ -1921,21 +1948,20 @@ cylinders. They share a couple of common keys.
 
 
 \begin{key}{/tikz/pics/ycylinder (initially empty)}
- A cylinder in the $y$-direction. This pic requires the |calc| library. 
+ A cylinder in the $y$-direction.
  As of now it does only work for |psi=0|. 
  This key is obsolete because of the |cylinder| pic which allows the user to dial an arbitrary axis.
 \end{key}
 \begin{key}{/tikz/pics/cylinder (initially empty)}
 	A cylinder with an arbitrary axis. 
-	This pic requires the |calc| library. 
 	Seen along its axis it reduces to the cap facing the viewer.
 \end{key}
    
-\begin{key}{/tikz/pics/3d/cylinder/axis (initially {(0,0,1)})}
+\begin{key}{/tikz/3d/cylinder/axis (initially {(0,0,1)})}
 	Axis of cylinder.
 \end{key}
    
-\begin{key}{/tikz/pics/3d/cylinder/mantle (initially draw)}
+\begin{key}{/tikz/3d/cylinder/mantle (initially draw)}
  Style for cylinder mantle. If it contains no fill or shading, the mantle
  shows the lighting of |3d/cylinder/lighting|. A user shading (e.g.\
  |left color|, |right color|, |middle color|) is oriented across the axis.
@@ -1958,7 +1984,7 @@ cylinders. They share a couple of common keys.
 \begin{key}{/tikz/3d/cylinder/open=\meta{boolean} (initially false)}
 	A tube without caps: only the rim of the cap facing the viewer is drawn.
 \end{key}
-\begin{key}{/tikz/pics/3d/cylinder/top (initially draw)}
+\begin{key}{/tikz/3d/cylinder/top (initially draw)}
  Style for the visible cap (top or bottom, also used by |ycylinder|). If it
  contains no fill, the cap shows the lighting of |3d/cylinder/lighting|.
 \end{key}
@@ -1984,7 +2010,7 @@ hole, or only the rim if it is open.
 \end{tikzpicture}
 \end{codeexample}
 
-\begin{codeexample}[width=5cm,preamble={\usetikzlibrary{calc,3dtools}}]
+\begin{codeexample}[width=5cm,preamble={\usetikzlibrary{3dtools}}]
 \begin{tikzpicture}[3d/install view={phi=110,psi=0,theta=70},
   3d/light={(-1,0.3,0.5)},3d/cylinder/color=teal!60,
   3d/cone/color=orange]
@@ -2001,10 +2027,9 @@ hole, or only the rim if it is open.
 	In addition, the |d| key, which can take negative values, determines the distance of the line from |A--B|.
 	The label is given by the |l| key, and  
 	the |dim label| style controls its appearance.
-	This |pic| requires the |calc| library. 
 \end{key}
 
-\begin{codeexample}[width=6cm,preamble={\usetikzlibrary{calc,3dtools}}]
+\begin{codeexample}[width=6cm,preamble={\usetikzlibrary{3dtools}}]
 \begin{tikzpicture}[3d/install view={phi=110,theta=60},
 	declare function={a=4;rx=2.5;ry=3;rz=2.5;}]
  \draw[gray,help lines] (0,0,0) coordinate (O) 
@@ -2034,13 +2059,6 @@ hole, or only the rim if it is open.
 % \begin{key}{/tikz/pics/3d/top (initially draw)}
 %  Style for cylinder top. 
 % \end{key}
-
-To do:
-\begin{itemize}
- \item transform to plane given by three non-degenerate coordinates
- \item transform to plane given by normal and one point
- \item maybe layering/visibility
-\end{itemize}
 
 \subsection{Path management}
 
@@ -2134,14 +2152,14 @@ list has to be stored in a \meta{key}.
 		Key handler that prints a list. It threads 
 		|/list management/print item|
 		code over the list, and separates the items by 
-		|/list management/list separators|.
+		|/list management/list separator|.
 \end{handler}
 
 \begin{key}{/list management/print item}
  		Code used by the |.print list| key handler.
 \end{key}
 
-\begin{key}{/list management/list separator (initially {,})}
+\begin{key}{/list management/list separator (initially {,\textbackslash space})}
  		Code used by the |.print list| key handler to separate items.
 \end{key}
 
@@ -2283,12 +2301,29 @@ my index machinery/3}}
 
 \subsection{3D-like decorations}
 
-\begin{key}{/tikz/decorations/3d complete coil}
-        3d-like coil where the front is thicker than the back.
+\begin{key}{/pgf/decoration/3d complete coil}
+        3d-like coil decoration where the front loops are drawn over a white
+        mask and thicker than the back.
 \end{key}
 
-\begin{key}{/tikz/decorations/3d coil closed}
-        Indicates that the coil is closed.
+\begin{key}{/pgf/decoration/3d coil color (initially black)}
+        Color of the coil.
+\end{key}
+
+\begin{key}{/pgf/decoration/3d coil width (initially 0.4pt)}
+        Line width of the coil wire.
+\end{key}
+
+\begin{key}{/pgf/decoration/3d coil dist (initially 0.6pt)}
+        Gap width of the white mask separating front and back crossings.
+\end{key}
+
+\begin{key}{/pgf/decoration/3d coil opacity (initially 1)}
+        Stroke opacity of the coil.
+\end{key}
+
+\begin{key}{/pgf/decoration/3d coil closed}
+        Indicates that the decorated path is closed.
 \end{key}
 
 \begin{codeexample}[width=8cm,preamble={\usetikzlibrary{3dtools}}]
@@ -2356,7 +2391,17 @@ relatives, the |shift| key and several internal macros of \tikzname\ and of its
 consist of many plain 2d paths and nodes.
 So this whole setup is fragile. Of course, this complication is not unheard of,
 but it might be important to know about this before deciding to use this
-library. 
+library.
+
+Internal vector arithmetic, coordinate frames, geometry constructions,
+lighting profiles, convex hulls (Andrew's monotone chain), numeric list
+sorting, and |3d/scene| occlusion are implemented in \LaTeX3 (|expl3|/|l3fp|)
+rather than |pgfmath|/|fpu|, so they remain engine-independent across
+|pdflatex|, |lualatex|, and |xelatex| while avoiding fixed-point overflow and
+scientific-notation issues. Stroked circle gradients in RGB, CMYK, or gray use
+native \TeX\ dimension B\'ezier stepping (re-synced periodically) and fall back
+automatically to ordinary \tikzname\ paths for dashes, |double|, decorations,
+fills/shadings, transforms, or large step angles.
 % If you have an earlier version
 % than 3.1.3, some elaborate pics may not work as they use  |\pgfutil@pushmacro|
 % and |\pgfutil@popmacro|, which were added in version 3.1.3. If the version is
