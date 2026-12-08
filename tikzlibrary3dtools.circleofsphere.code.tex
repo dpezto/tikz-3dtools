@@ -48,63 +48,109 @@
   }
 \NewDocumentCommand \tdplotCsElevationError { m }
   { \msg_error:nnn { tikz-3dplot-circleofsphere } { elevation-out-of-range } {#1} }
-\ExplSyntaxOff
+\fp_new:N \l__tdcos_ca_fp \fp_new:N \l__tdcos_sa_fp
+\fp_new:N \l__tdcos_cb_fp \fp_new:N \l__tdcos_sb_fp
+\fp_new:N \l__tdcos_cp_fp \fp_new:N \l__tdcos_sp_fp
+\fp_new:N \l__tdcos_ct_fp \fp_new:N \l__tdcos_st_fp
+\fp_new:N \l__tdcos_nx_fp \fp_new:N \l__tdcos_ny_fp \fp_new:N \l__tdcos_nz_fp
+\fp_new:N \l__tdcos_r_fp  \fp_new:N \l__tdcos_z_fp
 % the full rotation matrix of tikz-3dplot (main and rotated coordinates):
 % \axx ... \azz
-\NewDocumentCommand{\tdplotCsComputeTransformRotScreen}{}{%
-  \let\tdplotCsA\tdplotalpha
-  \let\tdplotCsB\tdplotbeta
-  \let\tdplotCsP\tdplotmainphi
-  \let\tdplotCsT\tdplotmaintheta
-  \pgfmathsetmacro\axx{cos(\tdplotCsA)*cos(\tdplotCsB)*cos(\tdplotCsP) + cos(\tdplotCsB)*sin(\tdplotCsA)*sin(\tdplotCsP)}
-  \pgfmathsetmacro\axy{cos(\tdplotCsA)*sin(\tdplotCsP) - cos(\tdplotCsP)*sin(\tdplotCsA)}
-  \pgfmathsetmacro\axz{cos(\tdplotCsA)*cos(\tdplotCsP)*sin(\tdplotCsB) + sin(\tdplotCsA)*sin(\tdplotCsB)*sin(\tdplotCsP)}
-  \pgfmathsetmacro\ayx{cos(\tdplotCsB)*cos(\tdplotCsP)*sin(\tdplotCsA)*cos(\tdplotCsT) - cos(\tdplotCsA)*cos(\tdplotCsB)*cos(\tdplotCsT)*sin(\tdplotCsP) - sin(\tdplotCsB)*sin(\tdplotCsT)}
-  \pgfmathsetmacro\ayy{cos(\tdplotCsA)*cos(\tdplotCsP)*cos(\tdplotCsT) + sin(\tdplotCsA)*cos(\tdplotCsT)*sin(\tdplotCsP)}
-  \pgfmathsetmacro\ayz{cos(\tdplotCsB)*sin(\tdplotCsT) - cos(\tdplotCsA)*sin(\tdplotCsB)*cos(\tdplotCsT)*sin(\tdplotCsP) + cos(\tdplotCsP)*sin(\tdplotCsA)*sin(\tdplotCsB)*cos(\tdplotCsT)}
-  \pgfmathsetmacro\azx{cos(\tdplotCsA)*cos(\tdplotCsB)*sin(\tdplotCsP)*sin(\tdplotCsT) - sin(\tdplotCsB)*cos(\tdplotCsT) - cos(\tdplotCsB)*cos(\tdplotCsP)*sin(\tdplotCsA)*sin(\tdplotCsT)}
-  \pgfmathsetmacro\azy{-cos(\tdplotCsA)*cos(\tdplotCsP)*sin(\tdplotCsT) - sin(\tdplotCsA)*sin(\tdplotCsP)*sin(\tdplotCsT)}
-  \pgfmathsetmacro\azz{cos(\tdplotCsB)*cos(\tdplotCsT) + cos(\tdplotCsA)*sin(\tdplotCsB)*sin(\tdplotCsP)*sin(\tdplotCsT) - cos(\tdplotCsP)*sin(\tdplotCsA)*sin(\tdplotCsB)*sin(\tdplotCsT)}
-}
+\NewDocumentCommand \tdplotCsComputeTransformRotScreen { }
+  {
+    \let\tdplotCsA\tdplotalpha
+    \let\tdplotCsB\tdplotbeta
+    \let\tdplotCsP\tdplotmainphi
+    \let\tdplotCsT\tdplotmaintheta
+    \fp_set:Nn \l__tdcos_ca_fp { cosd ( \tdplotCsA ) }
+    \fp_set:Nn \l__tdcos_sa_fp { sind ( \tdplotCsA ) }
+    \fp_set:Nn \l__tdcos_cb_fp { cosd ( \tdplotCsB ) }
+    \fp_set:Nn \l__tdcos_sb_fp { sind ( \tdplotCsB ) }
+    \fp_set:Nn \l__tdcos_cp_fp { cosd ( \tdplotCsP ) }
+    \fp_set:Nn \l__tdcos_sp_fp { sind ( \tdplotCsP ) }
+    \fp_set:Nn \l__tdcos_ct_fp { cosd ( \tdplotCsT ) }
+    \fp_set:Nn \l__tdcos_st_fp { sind ( \tdplotCsT ) }
+    % c(a-p) = ca*cp + sa*sp, s(a-p) = sa*cp - ca*sp
+    \fp_set:Nn \l__tdcos_nx_fp { \l__tdcos_ca_fp * \l__tdcos_cp_fp + \l__tdcos_sa_fp * \l__tdcos_sp_fp }
+    \fp_set:Nn \l__tdcos_ny_fp { \l__tdcos_sa_fp * \l__tdcos_cp_fp - \l__tdcos_ca_fp * \l__tdcos_sp_fp }
+    \tl_set:Ne \axx { \fp_to_decimal:n { \l__tdcos_cb_fp * \l__tdcos_nx_fp } }
+    \tl_set:Ne \axy { \fp_to_decimal:n { - \l__tdcos_ny_fp } }
+    \tl_set:Ne \axz { \fp_to_decimal:n { \l__tdcos_sb_fp * \l__tdcos_nx_fp } }
+    \tl_set:Ne \ayx { \fp_to_decimal:n { \l__tdcos_cb_fp * \l__tdcos_ny_fp * \l__tdcos_ct_fp - \l__tdcos_sb_fp * \l__tdcos_st_fp } }
+    \tl_set:Ne \ayy { \fp_to_decimal:n { \l__tdcos_nx_fp * \l__tdcos_ct_fp } }
+    \tl_set:Ne \ayz { \fp_to_decimal:n { \l__tdcos_cb_fp * \l__tdcos_st_fp + \l__tdcos_sb_fp * \l__tdcos_ny_fp * \l__tdcos_ct_fp } }
+    \tl_set:Ne \azx { \fp_to_decimal:n { - \l__tdcos_cb_fp * \l__tdcos_ny_fp * \l__tdcos_st_fp - \l__tdcos_sb_fp * \l__tdcos_ct_fp } }
+    \tl_set:Ne \azy { \fp_to_decimal:n { - \l__tdcos_nx_fp * \l__tdcos_st_fp } }
+    \tl_set:Ne \azz { \fp_to_decimal:n { \l__tdcos_cb_fp * \l__tdcos_ct_fp - \l__tdcos_sb_fp * \l__tdcos_ny_fp * \l__tdcos_st_fp } }
+  }
+\cs_new_protected:Npn \__tdcos_draw_circle:nnnnn #1#2#3#4#5
+  {
+    \__tdtools_eval:Ne \l__tdcos_z_fp {#5}
+    \tl_set:Ne \tdplotCsEps { \fp_to_decimal:N \l__tdcos_z_fp }
+    \fp_compare:nNnTF { abs ( \l__tdcos_z_fp ) } < { 90 }
+      {
+        \begin {scope} [#1]
+          \tl_if_in:nnT {#1} { tdplotCsDrawAux }
+            { \PackageWarning { 3dtools } { tdplotCsDrawAux~is~not~supported } }
+          \__tdtools_eval:Ne \l__tdcos_r_fp {#2}
+          \__tdtools_eval:Ne \l__tdcos_ca_fp {#3}
+          \__tdtools_eval:Ne \l__tdcos_cb_fp {#4}
+          \tl_set:Ne \tdplotCsAlp { \fp_to_decimal:N \l__tdcos_ca_fp }
+          \tl_set:Ne \tdplotCsBet { \fp_to_decimal:N \l__tdcos_cb_fp }
+          \fp_set:Nn \l__tdcos_sb_fp { sind ( \l__tdcos_cb_fp ) }
+          \fp_set:Nn \l__tdcos_nx_fp { cosd ( \l__tdcos_ca_fp ) * \l__tdcos_sb_fp }
+          \fp_set:Nn \l__tdcos_ny_fp { sind ( \l__tdcos_ca_fp ) * \l__tdcos_sb_fp }
+          \fp_set:Nn \l__tdcos_nz_fp { cosd ( \l__tdcos_cb_fp ) }
+          \fp_set:Nn \l__tdcos_z_fp { \l__tdcos_r_fp * sind ( \l__tdcos_z_fp ) }
+          \tl_set:Ne \tdplotCsZe { \fp_to_decimal:N \l__tdcos_z_fp }
+          \tl_set:Ne \tdplotCsN
+            { \fp_to_decimal:N \l__tdcos_nx_fp , \fp_to_decimal:N \l__tdcos_ny_fp , \fp_to_decimal:N \l__tdcos_nz_fp }
+          \tl_set:Ne \tdplotCsP
+            {
+              \fp_to_decimal:n { \l__tdcos_z_fp * \l__tdcos_nx_fp } ,
+              \fp_to_decimal:n { \l__tdcos_z_fp * \l__tdcos_ny_fp } ,
+              \fp_to_decimal:n { \l__tdcos_z_fp * \l__tdcos_nz_fp }
+            }
+          \tikzset { 3d/visible/.style={tdplotCsFront} , 3d/hidden/.style={tdplotCsBack} }
+          \tl_if_in:nnT {#1} { tdplotCsFill }
+            { \tikzset { 3d/circle~on~sphere/fill/.style={fill,tdplotCsFill} } }
+          \path pic { 3d/circle~on~sphere = { R = { \fp_to_decimal:N \l__tdcos_r_fp } , n = { (\tdplotCsN) } , P = { (\tdplotCsP) } } };
+        \end {scope}
+      }
+      { \tdplotCsElevationError {#5} }
+  }
+\cs_new_protected:Npn \__tdcos_draw_point:nnnn #1#2#3#4
+  {
+    \begin {scope} [#1]
+      \__tdtools_eval:Ne \l__tdcos_r_fp {#2}
+      \__tdtools_eval:Ne \l__tdcos_ca_fp {#3}
+      \__tdtools_eval:Ne \l__tdcos_cb_fp {#4}
+      \tl_set:Ne \tdplotCsRad { \fp_to_decimal:N \l__tdcos_r_fp }
+      \tl_set:Ne \tdplotCsAlp { \fp_to_decimal:N \l__tdcos_ca_fp }
+      \tl_set:Ne \tdplotCsBet { \fp_to_decimal:N \l__tdcos_cb_fp }
+      \fp_set:Nn \l__tdcos_sb_fp { \l__tdcos_r_fp * sind ( \l__tdcos_cb_fp ) }
+      \tl_set:Ne \tdplotCsN
+        {
+          \fp_to_decimal:n { cosd ( \l__tdcos_ca_fp ) * \l__tdcos_sb_fp } ,
+          \fp_to_decimal:n { sind ( \l__tdcos_ca_fp ) * \l__tdcos_sb_fp } ,
+          \fp_to_decimal:n { \l__tdcos_r_fp * cosd ( \l__tdcos_cb_fp ) }
+        }
+      \path pic { 3d/point~on~sphere = { P = { (\tdplotCsN) } ,
+        front/.style = { tdplotPtFront } , back/.style = { tdplotPtBack } ,
+        front~text = \tdplotCsFrontsidePoint , back~text = \tdplotCsBacksidePoint } };
+    \end {scope}
+  }
+\ExplSyntaxOff
 % \tdplotCsDrawCircle[<style>]{<sphere radius>}{<alpha>}{<beta>}{<elevation>}:
 % the circle whose plane has the normal (alpha, beta) (azimuth, polar angle)
 % and lies at the elevation angle above the center; the style list may set
 % tdplotCsFront, tdplotCsBack and, to fill the circle, tdplotCsFill
-\NewDocumentCommand{\tdplotCsDrawCircle}{O{}mmmm}{%
-  \pgfmathsetmacro\tdplotCsEps{#5}%
-  \tdplotCsIfTF{\fpeval{abs(\tdplotCsEps)>=90}}{\tdplotCsElevationError{#5}}{%
-    \begin{scope}[#1]
-      \tdplotCsIfStyleT{#1}{tdplotCsDrawAux}{%
-        \PackageWarning{3dtools}{tdplotCsDrawAux is not supported}}%
-      \pgfmathsetmacro\tdplotCsAlp{#3}%
-      \pgfmathsetmacro\tdplotCsBet{#4}%
-      \edef\tdplotCsN{\fpeval{cosd(\tdplotCsAlp)*sind(\tdplotCsBet)},%
-        \fpeval{sind(\tdplotCsAlp)*sind(\tdplotCsBet)},\fpeval{cosd(\tdplotCsBet)}}%
-      \pgfmathsetmacro\tdplotCsZe{(#2)*sin(\tdplotCsEps)}%
-      \edef\tdplotCsP{\fpeval{\tdplotCsZe*cosd(\tdplotCsAlp)*sind(\tdplotCsBet)},%
-        \fpeval{\tdplotCsZe*sind(\tdplotCsAlp)*sind(\tdplotCsBet)},%
-        \fpeval{\tdplotCsZe*cosd(\tdplotCsBet)}}%
-      \tikzset{3d/visible/.style={tdplotCsFront},3d/hidden/.style={tdplotCsBack}}%
-      \tdplotCsIfStyleT{#1}{tdplotCsFill}{%
-        \tikzset{3d/circle on sphere/fill/.style={fill,tdplotCsFill}}}%
-      \path pic{3d/circle on sphere={R={#2},n={(\tdplotCsN)},P={(\tdplotCsP)}}};
-    \end{scope}}}
+\NewDocumentCommand{\tdplotCsDrawCircle}{O{}mmmm}{\csname __tdcos_draw_circle:nnnnn\endcsname{#1}{#2}{#3}{#4}{#5}}
 \NewDocumentCommand{\tdplotCsDrawGreatCircle}{O{}mmm}{\tdplotCsDrawCircle[#1]{#2}{#3}{#4}{0}}
 \NewDocumentCommand{\tdplotCsDrawLatCircle}{O{}mm}{\tdplotCsDrawCircle[#1]{#2}{0}{0}{#3}}
 \NewDocumentCommand{\tdplotCsDrawLonCircle}{O{}mm}{\tdplotCsDrawCircle[#1]{#2}{#3}{90}{0}}
 \NewDocumentCommand{\tdplotCsFrontsidePoint}{}{\textbullet}
 \NewDocumentCommand{\tdplotCsBacksidePoint}{}{\(\circ\)}
 % \tdplotCsDrawPoint[<style>]{<radius>}{<alpha>}{<beta>}
-\NewDocumentCommand{\tdplotCsDrawPoint}{O{}mmm}{%
-  \begin{scope}[#1]
-    \pgfmathsetmacro\tdplotCsAlp{#3}%
-    \pgfmathsetmacro\tdplotCsBet{#4}%
-    \pgfmathsetmacro\tdplotCsRad{#2}%
-    \edef\tdplotCsN{\fpeval{\tdplotCsRad*cosd(\tdplotCsAlp)*sind(\tdplotCsBet)},%
-      \fpeval{\tdplotCsRad*sind(\tdplotCsAlp)*sind(\tdplotCsBet)},%
-      \fpeval{\tdplotCsRad*cosd(\tdplotCsBet)}}%
-    \path pic{3d/point on sphere={P={(\tdplotCsN)},
-      front/.style={tdplotPtFront},back/.style={tdplotPtBack},
-      front text=\tdplotCsFrontsidePoint,back text=\tdplotCsBacksidePoint}};
-  \end{scope}}
+\NewDocumentCommand{\tdplotCsDrawPoint}{O{}mmm}{\csname __tdcos_draw_point:nnnn\endcsname{#1}{#2}{#3}{#4}}
 \endinput
